@@ -7,7 +7,6 @@ pub mod ws;
 use std::sync::Arc;
 
 use axum::Router;
-use tower_http::trace::TraceLayer;
 
 use crate::config::Settings;
 use crate::db::Pool;
@@ -24,7 +23,7 @@ pub struct AppState {
 /// Build the Axum router with all routes, middleware, and state.
 pub fn build_router(state: AppState) -> Router {
     Router::new()
+        .route("/health", axum::routing::get(|| async { "OK" }))
         .nest("/api", routes::api::router())
-        .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
