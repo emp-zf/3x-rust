@@ -1,17 +1,15 @@
 # =============================================================================
 # Stage 1: Build the Rust panel binary
 # =============================================================================
-FROM rust:alpine AS builder
+FROM rust:bookworm AS builder
 
-RUN apk add --no-cache musl-dev pkgconfig openssl-dev
+RUN apt-get update -qq && apt-get install -y -qq pkg-config libssl-dev
 
 WORKDIR /app
 
-# Copy the full source and build
 COPY Cargo.toml Cargo.lock* ./
 COPY src/ ./src/
 
-# Build release binary (no caching trick — straightforward and reliable)
 RUN cargo build --release && \
     cp target/release/3x-rust /3x-rust
 
@@ -58,7 +56,6 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 EXPOSE 2053 443 80
-
 VOLUME ["/var/lib/3x-rust", "/var/lib/sing-box"]
 
 USER xui
