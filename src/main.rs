@@ -96,10 +96,11 @@ async fn main() -> anyhow::Result<()> {
 
     let bind_addr = settings.bind_addr;
 
+    let singbox = Arc::new(singbox);
     let app_state = web::AppState {
         db: db_pool.clone(),
         settings: Arc::new(settings),
-        singbox: Arc::new(singbox),
+        singbox: singbox.clone(),
     };
 
     let app = web::build_router(app_state);
@@ -117,7 +118,7 @@ async fn main() -> anyhow::Result<()> {
         .context("HTTP server error")?;
 
     info!("Shutting down sing-box...");
-    app_state.singbox.stop().await?;
+    singbox.stop().await?;
 
     Ok(())
 }
