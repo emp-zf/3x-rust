@@ -27,6 +27,13 @@ data/
 .DS_Store
 Thumbs.db
 
+# SSH keys
+*.ppk
+*.pem
+*.key
+id_rsa
+id_ed25519
+
 # OpenCode state
 .omo/
 

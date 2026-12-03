@@ -1,62 +1,42 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::str::FromStr;
 
-use anyhow::Context;
 use serde::Deserialize;
 
 /// Runtime configuration for 3x-rust.
 ///
-/// Loaded from environment variables or `.env` file.
+/// Loaded from environment variables (XUI_* prefix) or `.env` file.
 /// All fields have sensible defaults.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     // ---- Database ----
-    /// Database URL (sqlite://path or postgres://user:pass@host/db)
     pub database_url: String,
 
     // ---- HTTP Panel ----
-    /// Address the panel HTTP server binds to
     pub bind_addr: SocketAddr,
-
-    /// Base path for the web UI (e.g. "/panel")
     pub base_path: String,
-
-    /// Secret key for session encryption (auto-generated if empty)
     pub session_secret: String,
 
     // ---- sing-box ----
-    /// Path to the sing-box binary
     pub singbox_bin: String,
-
-    /// Path to the sing-box config directory
     pub singbox_config_path: PathBuf,
-
-    /// sing-box API listen address (for traffic stats)
     pub singbox_api_addr: SocketAddr,
 
-    // ---- TLS / HTTPS ----
-    /// Path to TLS certificate (optional)
+    // ---- TLS ----
     pub tls_cert_path: Option<PathBuf>,
-    /// Path to TLS key (optional)
     pub tls_key_path: Option<PathBuf>,
 
-    // ---- Telegram Bot ----
-    /// Telegram bot token (optional)
+    // ---- Telegram ----
     pub telegram_bot_token: Option<String>,
 
     // ---- Logging ----
-    /// Log level (trace, debug, info, warn, error)
     pub log_level: String,
-
-    /// Log file path (empty = stderr)
     pub log_file: Option<PathBuf>,
 
     // ---- Cron ----
-    /// Interval (seconds) for traffic stats collection
     pub stats_interval_secs: u64,
-
-    /// Interval (seconds) for database backup cron
     pub backup_interval_secs: u64,
 }
 
@@ -82,44 +62,66 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Load settings from a `.env` file, falling back to environment variables.
+    /// Load settings from `.env` file + environment variables.
+    /// Environment variables with the `XUI_` prefix take precedence.
     pub fn load(path: &str) -> anyhow::Result<Self> {
-        // Load .env file if it exists (ignore if not)
+        // Load .env file if it exists
         let _ = dotenvy::from_filename(path);
 
-        // Build config from environment
-        let mut s = config::Config::builder();
+        let mut s = Self::default();
 
-        // Start with defaults
-        s = s.set_default("database_url", Self::default().database_url)
-            .context("set default database_url")?;
-        s = s.set_default("bind_addr", Self::default().bind_addr.to_string())
-            .context("set default bind_addr")?;
-        s = s.set_default("base_path", Self::default().base_path)
-            .context("set default base_path")?;
-        s = s.set_default("singbox_bin", Self::default().singbox_bin)
-            .context("set default singbox_bin")?;
-        s = s.set_default("singbox_config_path", Self::default().singbox_config_path.to_string_lossy().as_ref())
-            .context("set default singbox_config_path")?;
-        s = s.set_default("singbox_api_addr", Self::default().singbox_api_addr.to_string())
-            .context("set default singbox_api_addr")?;
-        s = s.set_default("log_level", Self::default().log_level)
-            .context("set default log_level")?;
-        s = s.set_default("stats_interval_secs", Self::default().stats_interval_secs.to_string())
-            .context("set default stats_interval_secs")?;
-        s = s.set_default("backup_interval_secs", Self::default().backup_interval_secs.to_string())
-            .context("set default backup_interval_secs")?;
+        // Read each field from env var XUI_<FIELD_NAME>
+        macro_rules! env_or {
+            ($field:ident, $env:literal) => {
+                if let Ok(val) = std::env::var(concat!("XUI_", $env)) {
+                    s.$field = val;
+                }
+            };
+        }
 
-        // Override from environment (XUI_* vars)
-        s = s.add_source(config::Environment::with_prefix("XUI"));
+        // String fields
+        env_or!(database_url, "DATABASE_URL");
+        env_or!(base_path, "BASE_PATH");
+        env_or!(session_secret, "SESSION_SECRET");
+        env_or!(singbox_bin, "SINGBOX_BIN");
+        env_or!(log_level, "LOG_LEVEL");
+        env_or!(telegram_bot_token, "TELEGRAM_BOT_TOKEN");
 
-        let cfg = s.build().context("Failed to build config")?;
+        // PathBuf fields
+        if let Ok(val) = std::env::var("XUI_SINGBOX_CONFIG_PATH") {
+            s.singbox_config_path = PathBuf::from(val);
+        }
+        if let Ok(val) = std::env::var("XUI_TLS_CERT_PATH") {
+            s.tls_cert_path = Some(PathBuf::from(val));
+        }
+        if let Ok(val) = std::env::var("XUI_TLS_KEY_PATH") {
+            s.tls_key_path = Some(PathBuf::from(val));
+        }
+        if let Ok(val) = std::env::var("XUI_LOG_FILE") {
+            s.log_file = Some(PathBuf::from(val));
+        }
 
-        let settings = cfg
-            .try_deserialize::<Settings>()
-            .context("Failed to deserialize config")?;
+        // SocketAddr fields
+        if let Ok(val) = std::env::var("XUI_BIND_ADDR") {
+            s.bind_addr = SocketAddr::from_str(&val)
+                .map_err(|e| anyhow::anyhow!("Invalid XUI_BIND_ADDR '{val}': {e}"))?;
+        }
+        if let Ok(val) = std::env::var("XUI_SINGBOX_API_ADDR") {
+            s.singbox_api_addr = SocketAddr::from_str(&val)
+                .map_err(|e| anyhow::anyhow!("Invalid XUI_SINGBOX_API_ADDR '{val}': {e}"))?;
+        }
 
-        Ok(settings)
+        // u64 fields
+        if let Ok(val) = std::env::var("XUI_STATS_INTERVAL_SECS") {
+            s.stats_interval_secs = val.parse()
+                .map_err(|e| anyhow::anyhow!("Invalid XUI_STATS_INTERVAL_SECS '{val}': {e}"))?;
+        }
+        if let Ok(val) = std::env::var("XUI_BACKUP_INTERVAL_SECS") {
+            s.backup_interval_secs = val.parse()
+                .map_err(|e| anyhow::anyhow!("Invalid XUI_BACKUP_INTERVAL_SECS '{val}': {e}"))?;
+        }
+
+        Ok(s)
     }
 
     /// Apply CLI overrides on top of loaded settings.

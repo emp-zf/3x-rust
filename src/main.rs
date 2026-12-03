@@ -11,9 +11,7 @@
 //!   sing-box idle: ~20-30 MB RSS
 //!   Under load:   ~50-90 MB total
 
-#![deny(unused_crate_dependencies)]
 #![warn(clippy::all, clippy::pedantic)]
-// Allow necessary patterns
 #![allow(clippy::module_name_repetitions, clippy::missing_errors_doc)]
 
 use std::net::SocketAddr;
@@ -35,62 +33,59 @@ mod web;
 #[derive(Parser, Debug)]
 #[command(name = "3x-rust", version, about = "Lean proxy management panel")]
 struct Args {
-    /// Path to config file (.env or .toml)
     #[arg(short, long, default_value = ".env")]
     config: String,
-
-    /// Database URL (overrides config file)
     #[arg(short, long)]
     database_url: Option<String>,
-
-    /// Bind address for the HTTP panel
     #[arg(short, long, default_value = "127.0.0.1:2053")]
     bind: SocketAddr,
-
-    /// Path to sing-box binary
     #[arg(long)]
     singbox_bin: Option<String>,
-
-    /// Run database migrations on startup
     #[arg(long, default_value_t = true)]
     migrate: bool,
 }
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // ---- Initialization ----
+    // Use eprintln for early startup so container logs capture it
+    eprintln!("[3x-rust] Initializing...");
+
     let args = Args::parse();
 
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info,3x_rust=debug".into()),
+                .unwrap_or_else(|_| "info".into()),
         )
         .with_target(true)
         .init();
 
     info!("3x-rust v{} starting", env!("CARGO_PKG_VERSION"));
 
-    // ---- Config ----
     let settings = config::Settings::load(&args.config)
         .context("Failed to load configuration")?;
+    info!("Configuration loaded");
 
-    // Override from CLI args
     let settings = settings.apply_overrides(args.database_url, args.singbox_bin, args.bind);
 
-    // ---- Database ----
+    info!("Connecting to database: {}", mask_sqlite_path(&settings.database_url));
     let db_pool = db::Pool::connect(&settings.database_url)
         .await
         .context("Failed to connect to database")?;
+    info!("Database connected");
 
     if args.migrate {
-        db::migrate::run(&db_pool)
+        info!("Running database migrations...");
+        db::migrate::run(db_pool.inner())
             .await
             .context("Failed to run database migrations")?;
         info!("Database migrations applied");
     }
 
-    // ---- sing-box Supervisor ----
+    info!(
+        "Starting sing-box (binary: {})...",
+        settings.singbox_bin
+    );
     let singbox = proxy::SingBoxSupervisor::new(
         &settings.singbox_bin,
         &settings.singbox_config_path,
@@ -99,7 +94,6 @@ async fn main() -> anyhow::Result<()> {
     singbox.start().await?;
     info!("sing-box supervisor started");
 
-    // ---- Web Panel ----
     let app_state = web::AppState {
         db: db_pool.clone(),
         settings: Arc::new(settings),
@@ -116,8 +110,11 @@ async fn main() -> anyhow::Result<()> {
         "Panel listening on http://{}",
         app_state.settings.bind_addr
     );
+    eprintln!(
+        "[3x-rust] Ready on http://{}",
+        app_state.settings.bind_addr
+    );
 
-    // ---- Graceful Shutdown ----
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
@@ -129,7 +126,17 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Wait for SIGINT or SIGTERM.
+fn mask_sqlite_path(url: &str) -> &str {
+    // Just show the scheme for logging, not the full path
+    if url.starts_with("sqlite://") {
+        "sqlite://<database>"
+    } else if url.starts_with("postgres://") {
+        "postgres://<host>/<db>"
+    } else {
+        url
+    }
+}
+
 async fn shutdown_signal() {
     let ctrl_c = async {
         signal::ctrl_c()

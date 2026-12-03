@@ -10,6 +10,7 @@ use sqlx::{Pool, Sqlite};
 
 /// Database pool wrapper. Currently SQLite-only; PostgreSQL support is
 /// planned and the architecture supports it via sqlx's runtime selection.
+#[derive(Clone)]
 pub struct DbPool {
     pool: Pool<Sqlite>,
 }

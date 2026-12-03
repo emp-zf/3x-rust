@@ -60,7 +60,6 @@ anyhow = "1"
 # Config
 dotenvy = "0.15"
 clap = { version = "4", features = ["derive"] }
-config = "0.14"
 
 # Signal handling (SIGHUP for sing-box reload)
 nix = { version = "0.29", features = ["signal", "process"] }
