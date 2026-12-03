@@ -1,7 +1,7 @@
 # =============================================================================
 # Stage 1: Build the Rust panel binary
 # =============================================================================
-FROM rust:1.81-alpine AS builder
+FROM rust:alpine AS builder
 
 RUN apk add --no-cache musl-dev pkgconfig openssl-dev
 
@@ -10,12 +10,11 @@ WORKDIR /app
 # Cache dependencies by copying Cargo.toml first
 COPY Cargo.toml Cargo.lock* ./
 RUN mkdir src && echo "fn main() {}" > src/main.rs
-RUN cargo build --release 2>/dev/null || true
+RUN cargo build --release 2>/dev/null; true
 
 # Now build the real binary
 COPY . .
 RUN cargo build --release && \
-    strip target/release/3x-rust && \
     cp target/release/3x-rust /3x-rust
 
 # =============================================================================
@@ -26,7 +25,7 @@ FROM alpine:3.20 AS singbox-download
 ARG TARGETARCH
 ARG SINGBOX_VERSION=1.11.0
 
-RUN apk add --no-cache curl tar
+RUN apk add --no-cache curl tar binutils
 
 # Detect architecture if not provided
 RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
@@ -40,16 +39,16 @@ RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
     curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-${ARCH}.tar.gz" \
       -o /sing-box.tar.gz && \
     tar xzf /sing-box.tar.gz && \
-    cp sing-box-${SINGBOX_VERSION}-linux-${ARCH}/sing-box /sing-box && \
+    cp "sing-box-${SINGBOX_VERSION}-linux-${ARCH}/sing-box" /sing-box && \
     strip /sing-box && \
-    rm -rf sing-box-* /sing-box.tar.gz
+    rm -rf "sing-box-${SINGBOX_VERSION}-linux-${ARCH}" /sing-box.tar.gz
 
 # =============================================================================
 # Stage 3: Minimal runtime image
 # =============================================================================
 FROM alpine:3.20
 
-RUN apk add --no-cache ca-certificates tzdata libcap
+RUN apk add --no-cache ca-certificates tzdata libcap wget
 
 # Copy binaries
 COPY --from=builder /3x-rust /usr/local/bin/3x-rust
@@ -59,7 +58,6 @@ COPY --from=singbox-download /sing-box /usr/local/bin/sing-box
 RUN mkdir -p /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
     adduser -D -h /var/lib/3x-rust xui && \
     chown -R xui:xui /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
-    # Grant sing-box the ability to bind to low ports and use TUN
     setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw+eip' /usr/local/bin/sing-box
 
 # Entrypoint
