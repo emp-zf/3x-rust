@@ -40,15 +40,17 @@ RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
 # =============================================================================
 # Stage 3: Minimal runtime image
 # =============================================================================
-FROM alpine:3.20
+FROM debian:bookworm-slim
 
-RUN apk add --no-cache ca-certificates tzdata libcap wget
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+    ca-certificates tzdata libcap2-bin wget && \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /3x-rust /usr/local/bin/3x-rust
 COPY --from=singbox-download /sing-box /usr/local/bin/sing-box
 
 RUN mkdir -p /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
-    adduser -D -h /var/lib/3x-rust xui && \
+    useradd -m -d /var/lib/3x-rust xui && \
     chown -R xui:xui /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
     setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw+eip' /usr/local/bin/sing-box
 
