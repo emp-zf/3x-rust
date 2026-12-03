@@ -1,0 +1,27 @@
+# Git
+.git/
+.gitignore
+
+# Rust build artifacts
+target/
+
+# Environment
+.env
+.env.local
+
+# Data
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# OpenCode
+.omo/

@@ -1,0 +1,77 @@
+version: "3.8"
+
+services:
+  xui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SINGBOX_VERSION: "1.11.0"
+    image: 3x-rust:latest
+    container_name: 3x-rust
+    restart: unless-stopped
+
+    ports:
+      # Panel web UI
+      - "2053:2053"
+      # Proxy ports (example — add your inbounds here)
+      # - "443:443"
+      # - "80:80"
+
+    environment:
+      # Database
+      XUI_DATABASE_URL: "sqlite:///var/lib/3x-rust/data.db"
+
+      # Panel
+      XUI_BIND_ADDR: "0.0.0.0:2053"
+      XUI_BASE_PATH: "/"
+      XUI_SESSION_SECRET: "${XUI_SESSION_SECRET:-change-me-in-production}"
+
+      # sing-box
+      XUI_SINGBOX_BIN: "/usr/local/bin/sing-box"
+      XUI_SINGBOX_CONFIG_PATH: "/var/lib/sing-box"
+      XUI_SINGBOX_API_ADDR: "127.0.0.1:9090"
+
+      # Logging
+      XUI_LOG_LEVEL: "info"
+
+      # Telegram Bot (optional)
+      # XUI_TELEGRAM_BOT_TOKEN: "123456:ABC-DEF1234"
+
+    volumes:
+      # Persist database and sing-box config
+      - xui-data:/var/lib/3x-rust
+      - singbox-data:/var/lib/sing-box
+
+    # Resource limits for 0.25 vCPU / 0.5 GB RAM
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "512M"
+        reservations:
+          cpus: "0.1"
+          memory: "128M"
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:2053/api/server/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # Capabilities needed by sing-box (TUN, raw sockets)
+    cap_add:
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+      - NET_RAW
+
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  xui-data:
+    driver: local
+  singbox-data:
+    driver: local
