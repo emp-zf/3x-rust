@@ -7,7 +7,6 @@ pub mod ws;
 use std::sync::Arc;
 
 use axum::Router;
-use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::config::Settings;
@@ -24,11 +23,8 @@ pub struct AppState {
 
 /// Build the Axum router with all routes, middleware, and state.
 pub fn build_router(state: AppState) -> Router {
-    let cors = CorsLayer::permissive();
-
     Router::new()
         .nest("/api", routes::api::router())
         .layer(TraceLayer::new_for_http())
-        .layer(cors)
         .with_state(state)
 }
