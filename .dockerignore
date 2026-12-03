@@ -2,8 +2,11 @@
 .git/
 .gitignore
 
-# Rust build artifacts
-target/
+# Rust build artifacts (allow the release binary)
+target/debug/
+target/doc/
+target/package/
+target/.rustc_info.json
 
 # Environment
 .env

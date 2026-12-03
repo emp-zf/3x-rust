@@ -1,20 +1,5 @@
 # =============================================================================
-# Stage 1: Build the Rust panel binary
-# =============================================================================
-FROM rust:bookworm AS builder
-
-RUN apt-get update -qq && apt-get install -y -qq pkg-config libssl-dev
-
-WORKDIR /app
-
-COPY Cargo.toml Cargo.lock* ./
-COPY src/ ./src/
-
-RUN cargo build --release && \
-    cp target/release/3x-rust /3x-rust
-
-# =============================================================================
-# Stage 2: Download sing-box binary
+# Stage 1: Download sing-box binary
 # =============================================================================
 FROM alpine:3.20 AS singbox-download
 
@@ -38,7 +23,7 @@ RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
     rm -rf "sing-box-${SINGBOX_VERSION}-linux-${ARCH}" /sing-box.tar.gz
 
 # =============================================================================
-# Stage 3: Minimal runtime image
+# Stage 2: Runtime image
 # =============================================================================
 FROM debian:bookworm-slim
 
@@ -46,8 +31,8 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     ca-certificates tzdata libcap2-bin wget && \
     rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /3x-rust /usr/local/bin/3x-rust
 COPY --from=singbox-download /sing-box /usr/local/bin/sing-box
+COPY target/release/3x-rust /usr/local/bin/3x-rust
 
 RUN mkdir -p /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
     useradd -m -d /var/lib/3x-rust xui && \
