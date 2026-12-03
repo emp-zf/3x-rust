@@ -94,6 +94,8 @@ async fn main() -> anyhow::Result<()> {
     singbox.start().await?;
     info!("sing-box supervisor started");
 
+    let bind_addr = settings.bind_addr;
+
     let app_state = web::AppState {
         db: db_pool.clone(),
         settings: Arc::new(settings),
@@ -102,18 +104,12 @@ async fn main() -> anyhow::Result<()> {
 
     let app = web::build_router(app_state);
 
-    let listener = tokio::net::TcpListener::bind(app_state.settings.bind_addr)
+    let listener = tokio::net::TcpListener::bind(bind_addr)
         .await
         .context("Failed to bind HTTP listener")?;
 
-    info!(
-        "Panel listening on http://{}",
-        app_state.settings.bind_addr
-    );
-    eprintln!(
-        "[3x-rust] Ready on http://{}",
-        app_state.settings.bind_addr
-    );
+    info!("Panel listening on http://{bind_addr}");
+    eprintln!("[3x-rust] Ready on http://{bind_addr}");
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

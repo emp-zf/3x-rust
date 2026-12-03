@@ -33,12 +33,12 @@ async fn get_status() -> Json<SystemStatus> {
 
 async fn get_xray_version() -> Json<serde_json::Value> {
     // TODO: Query sing-box version
-    serde_json::json!({"version": null})
+    Json(serde_json::json!({"version": null}))
 }
 
 async fn restart_xray() -> Json<serde_json::Value> {
     // TODO: Restart sing-box process
-    serde_json::json!({"success": false, "message": "Not implemented"})
+    Json(serde_json::json!({"success": false, "message": "Not implemented"}))
 }
 
 pub fn router() -> Router<crate::web::AppState> {

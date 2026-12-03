@@ -78,7 +78,7 @@ async fn delete_inbound(
     Path(_id): Path<i64>,
 ) -> Json<serde_json::Value> {
     // TODO: Delete from DB, regenerate sing-box config
-    serde_json::json!({"success": false, "message": "Not implemented"})
+    Json(serde_json::json!({"success": false, "message": "Not implemented"}))
 }
 
 pub fn router() -> Router<crate::web::AppState> {
