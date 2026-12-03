@@ -6,13 +6,13 @@ pub mod queries;
 
 use anyhow::Context;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use sqlx::{Pool, Sqlite};
+use sqlx::Sqlite;
 
 /// Database pool wrapper. Currently SQLite-only; PostgreSQL support is
 /// planned and the architecture supports it via sqlx's runtime selection.
 #[derive(Clone)]
 pub struct DbPool {
-    pool: Pool<Sqlite>,
+    pool: sqlx::Pool<Sqlite>,
 }
 
 impl DbPool {
@@ -42,7 +42,7 @@ impl DbPool {
 
     /// Get a reference to the inner pool for running queries.
     #[must_use]
-    pub fn inner(&self) -> &Pool<Sqlite> {
+    pub fn inner(&self) -> &sqlx::Pool<Sqlite> {
         &self.pool
     }
 }
