@@ -7,13 +7,11 @@ RUN apk add --no-cache musl-dev pkgconfig openssl-dev
 
 WORKDIR /app
 
-# Cache dependencies by copying Cargo.toml first
+# Copy the full source and build
 COPY Cargo.toml Cargo.lock* ./
-RUN mkdir src && echo "fn main() {}" > src/main.rs
-RUN cargo build --release 2>/dev/null; true
+COPY src/ ./src/
 
-# Now build the real binary
-COPY . .
+# Build release binary (no caching trick — straightforward and reliable)
 RUN cargo build --release && \
     cp target/release/3x-rust /3x-rust
 
@@ -27,7 +25,6 @@ ARG SINGBOX_VERSION=1.11.0
 
 RUN apk add --no-cache curl tar binutils
 
-# Detect architecture if not provided
 RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
     case "$ARCH" in \
         x86_64|amd64)  ARCH="amd64" ;; \
@@ -35,7 +32,6 @@ RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
         armv7l|arm)     ARCH="armv7" ;; \
         *) echo "Unsupported arch: $ARCH"; exit 1 ;; \
     esac && \
-    echo "Downloading sing-box ${SINGBOX_VERSION} for ${ARCH}..." && \
     curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-linux-${ARCH}.tar.gz" \
       -o /sing-box.tar.gz && \
     tar xzf /sing-box.tar.gz && \
@@ -50,17 +46,14 @@ FROM alpine:3.20
 
 RUN apk add --no-cache ca-certificates tzdata libcap wget
 
-# Copy binaries
 COPY --from=builder /3x-rust /usr/local/bin/3x-rust
 COPY --from=singbox-download /sing-box /usr/local/bin/sing-box
 
-# Create runtime directories
 RUN mkdir -p /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
     adduser -D -h /var/lib/3x-rust xui && \
     chown -R xui:xui /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
     setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw+eip' /usr/local/bin/sing-box
 
-# Entrypoint
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
