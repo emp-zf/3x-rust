@@ -21,7 +21,7 @@ pub struct AppState {
 }
 
 /// Build the Axum router with all routes, middleware, and state.
-pub fn build_router(state: AppState) -> Router {
+pub fn build_router(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/health", axum::routing::get(|| async { "OK" }))
         .nest("/api", routes::api::router())
