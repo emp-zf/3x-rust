@@ -1,0 +1,155 @@
+//! 3x-rust — Lean Rust port of 3x-ui panel with sing-box proxy engine.
+//!
+//! Architecture:
+//!   Rust panel (Axum REST API + SQLite/Postgres) supervises a sing-box
+//!   child process as the proxy engine. All protocol complexity (VLESS,
+//!   VMess, Shadowsocks, Trojan, WireGuard, Hysteria2, TUIC, REALITY)
+//!   is handled by sing-box.
+//!
+//! Resource target: 0.25 vCPU / 0.5 GB RAM
+//!   Panel idle:  ~5-10 MB RSS
+//!   sing-box idle: ~20-30 MB RSS
+//!   Under load:   ~50-90 MB total
+
+#![deny(unused_crate_dependencies)]
+#![warn(clippy::all, clippy::pedantic)]
+// Allow necessary patterns
+#![allow(clippy::module_name_repetitions, clippy::missing_errors_doc)]
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use anyhow::Context;
+use clap::Parser;
+use tokio::signal;
+use tracing::{info, warn};
+
+mod config;
+mod db;
+mod proxy;
+mod tgbot;
+mod util;
+mod web;
+
+/// CLI arguments for 3x-rust.
+#[derive(Parser, Debug)]
+#[command(name = "3x-rust", version, about = "Lean proxy management panel")]
+struct Args {
+    /// Path to config file (.env or .toml)
+    #[arg(short, long, default_value = ".env")]
+    config: String,
+
+    /// Database URL (overrides config file)
+    #[arg(short, long)]
+    database_url: Option<String>,
+
+    /// Bind address for the HTTP panel
+    #[arg(short, long, default_value = "127.0.0.1:2053")]
+    bind: SocketAddr,
+
+    /// Path to sing-box binary
+    #[arg(long)]
+    singbox_bin: Option<String>,
+
+    /// Run database migrations on startup
+    #[arg(long, default_value_t = true)]
+    migrate: bool,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    // ---- Initialization ----
+    let args = Args::parse();
+
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "info,3x_rust=debug".into()),
+        )
+        .with_target(true)
+        .init();
+
+    info!("3x-rust v{} starting", env!("CARGO_PKG_VERSION"));
+
+    // ---- Config ----
+    let settings = config::Settings::load(&args.config)
+        .context("Failed to load configuration")?;
+
+    // Override from CLI args
+    let settings = settings.apply_overrides(args.database_url, args.singbox_bin, args.bind);
+
+    // ---- Database ----
+    let db_pool = db::Pool::connect(&settings.database_url)
+        .await
+        .context("Failed to connect to database")?;
+
+    if args.migrate {
+        db::migrate::run(&db_pool)
+            .await
+            .context("Failed to run database migrations")?;
+        info!("Database migrations applied");
+    }
+
+    // ---- sing-box Supervisor ----
+    let singbox = proxy::SingBoxSupervisor::new(
+        &settings.singbox_bin,
+        &settings.singbox_config_path,
+        settings.singbox_api_addr,
+    );
+    singbox.start().await?;
+    info!("sing-box supervisor started");
+
+    // ---- Web Panel ----
+    let app_state = web::AppState {
+        db: db_pool.clone(),
+        settings: Arc::new(settings),
+        singbox: Arc::new(singbox),
+    };
+
+    let app = web::build_router(app_state);
+
+    let listener = tokio::net::TcpListener::bind(app_state.settings.bind_addr)
+        .await
+        .context("Failed to bind HTTP listener")?;
+
+    info!(
+        "Panel listening on http://{}",
+        app_state.settings.bind_addr
+    );
+
+    // ---- Graceful Shutdown ----
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .context("HTTP server error")?;
+
+    info!("Shutting down sing-box...");
+    app_state.singbox.stop().await?;
+
+    Ok(())
+}
+
+/// Wait for SIGINT or SIGTERM.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("failed to install Ctrl+C handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => { warn!("Received SIGINT"); }
+        _ = terminate => { warn!("Received SIGTERM"); }
+    }
+}

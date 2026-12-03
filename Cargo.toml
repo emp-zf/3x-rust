@@ -1,0 +1,109 @@
+[package]
+name = "xui"
+version = "0.1.0"
+edition = "2024"
+description = "Lean Rust port of 3x-ui panel with sing-box proxy engine"
+authors = ["3x-rust contributors"]
+license = "MIT"
+
+[[bin]]
+name = "3x-rust"
+path = "src/main.rs"
+
+[dependencies]
+# HTTP / Web
+axum = "0.7"
+axum-extra = "0.9"
+tower = "0.4"
+tower-http = { version = "0.5", features = ["cors", "fs", "trace"] }
+tokio-tungstenite = "0.21"
+tower-sessions = "0.10"
+
+# Database
+sqlx = { version = "0.8", features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "sqlite",
+    "postgres",
+    "json",
+    "chrono",
+    "uuid",
+    "migrate",
+] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures = "0.3"
+
+# Auth / Security
+jsonwebtoken = "9"
+argon2 = "0.5"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# Rate limiting
+governor = "0.6"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Error handling
+thiserror = "2"
+anyhow = "1"
+
+# Config
+dotenvy = "0.15"
+clap = { version = "4", features = ["derive"] }
+
+# Scheduler
+tokio-cron-scheduler = "0.11"
+
+# QR Code
+qrcode = "0.14"
+image = "0.25"
+
+# i18n
+fluent = "0.16"
+fluent-static = "0.2"
+unic-langid = "0.9"
+
+# Date/Time
+chrono = { version = "0.4", features = ["serde"] }
+time = "0.3"
+
+# System
+sysinfo = "0.33"
+
+# Embedded assets
+rust-embed = "8"
+
+# Telegram bot
+teloxide = "0.12"
+
+# LDAP auth
+ldap3 = "0.11"
+
+# Compression
+async-compression = { version = "0.4", features = ["gzip", "tokio"] }
+
+# CLI progress / formatting
+indicatif = "0.17"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "z"
+panic = "abort"
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+[workspace]
