@@ -85,7 +85,11 @@ impl Settings {
         env_or!(session_secret, "SESSION_SECRET");
         env_or!(singbox_bin, "SINGBOX_BIN");
         env_or!(log_level, "LOG_LEVEL");
-        env_or!(telegram_bot_token, "TELEGRAM_BOT_TOKEN");
+
+        // Option<String> fields (env var may not be set)
+        if let Ok(val) = std::env::var("XUI_TELEGRAM_BOT_TOKEN") {
+            s.telegram_bot_token = Some(val);
+        }
 
         // PathBuf fields
         if let Ok(val) = std::env::var("XUI_SINGBOX_CONFIG_PATH") {

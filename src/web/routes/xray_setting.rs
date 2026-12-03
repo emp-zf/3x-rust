@@ -17,7 +17,7 @@ async fn get_config() -> Json<XrayConfig> {
 
 async fn get_config_json() -> Json<serde_json::Value> {
     // TODO: Return raw config JSON
-    serde_json::json!({})
+    Json(serde_json::json!({}))
 }
 
 pub fn router() -> Router<crate::web::AppState> {
