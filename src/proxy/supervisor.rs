@@ -67,6 +67,7 @@ impl SingBoxSupervisor {
         }
 
         let mut child = Command::new(&self.bin_path)
+            .arg("run")
             .arg("-c")
             .arg(&config_file)
             .arg("-D")
