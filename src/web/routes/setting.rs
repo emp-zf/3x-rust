@@ -24,7 +24,7 @@ async fn update_setting() -> Json<SettingResponse> {
     panic!("Not implemented")
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/", get(get_all_settings))
         .route("/update", post(update_setting))

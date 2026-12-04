@@ -39,7 +39,7 @@ async fn delete_client() -> Json<serde_json::Value> {
     Json(serde_json::json!({"success": false, "message": "Not implemented"}))
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/", get(list_clients))
         .route("/create", post(create_client))

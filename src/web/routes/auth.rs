@@ -45,7 +45,7 @@ async fn status() -> Json<LoginResponse> {
     })
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/login", post(login))
         .route("/logout", post(logout))

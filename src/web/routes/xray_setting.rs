@@ -20,7 +20,7 @@ async fn get_config_json() -> Json<serde_json::Value> {
     Json(serde_json::json!({}))
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/config", get(get_config))
         .route("/config-json", get(get_config_json))

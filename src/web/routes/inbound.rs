@@ -1,13 +1,13 @@
 //! Inbound management routes — CRUD, list, traffic stats.
 
 use axum::{
-    extract::{Path, State},
+    extract::Path,
     Json, Router,
     routing::{delete, get, post, put},
 };
 use serde::{Deserialize, Serialize};
 
-use crate::web::AppState;
+
 
 #[derive(Debug, Serialize)]
 pub struct InboundResponse {
@@ -23,14 +23,14 @@ pub struct InboundResponse {
 }
 
 async fn list_inbounds(
-    State(_state): State<AppState>,
+    
 ) -> Json<Vec<InboundResponse>> {
     // TODO: Fetch from DB
     Json(Vec::new())
 }
 
 async fn get_inbound(
-    State(_state): State<AppState>,
+    
     Path(_id): Path<i64>,
 ) -> Json<Option<InboundResponse>> {
     // TODO: Fetch from DB
@@ -49,7 +49,7 @@ pub struct CreateInboundRequest {
 }
 
 async fn create_inbound(
-    State(_state): State<AppState>,
+    
     Json(_req): Json<CreateInboundRequest>,
 ) -> Json<InboundResponse> {
     // TODO: Insert into DB, regenerate sing-box config, restart
@@ -65,7 +65,7 @@ pub struct UpdateInboundRequest {
 }
 
 async fn update_inbound(
-    State(_state): State<AppState>,
+    
     Path(_id): Path<i64>,
     Json(_req): Json<UpdateInboundRequest>,
 ) -> Json<InboundResponse> {
@@ -74,14 +74,14 @@ async fn update_inbound(
 }
 
 async fn delete_inbound(
-    State(_state): State<AppState>,
+    
     Path(_id): Path<i64>,
 ) -> Json<serde_json::Value> {
     // TODO: Delete from DB, regenerate sing-box config
     Json(serde_json::json!({"success": false, "message": "Not implemented"}))
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/", get(list_inbounds))
         .route("/:id", get(get_inbound).put(update_inbound).delete(delete_inbound))

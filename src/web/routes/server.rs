@@ -41,7 +41,7 @@ async fn restart_xray() -> Json<serde_json::Value> {
     Json(serde_json::json!({"success": false, "message": "Not implemented"}))
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/status", get(get_status))
         .route("/xray-version", get(get_xray_version))

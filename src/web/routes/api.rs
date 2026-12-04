@@ -5,7 +5,7 @@ use axum::Router;
 use super::*;
 
 /// Build the top-level /api router with all route groups.
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new()
         .nest("/inbound", inbound::router())
         .nest("/client", client::router())

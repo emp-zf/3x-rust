@@ -52,6 +52,6 @@ async fn handle_socket(mut socket: WebSocket) {
     }
 }
 
-pub fn router() -> Router<crate::web::AppState> {
+pub fn router() -> Router {
     Router::new().route("/ws", get(ws_handler))
 }
