@@ -34,15 +34,17 @@ pub struct CreateInboundRequest {
     pub remark: Option<String>,
 }
 
-async fn list_inbounds() -> Json<Vec<InboundResponse>> {
+async fn list_inbounds() -> Json<serde_json::Value> {
     let pool = web::state().db.inner();
-    let rows = sqlx::query_as::<_, InboundResponse>(
+    match sqlx::query_as::<_, InboundResponse>(
         "SELECT id, protocol, tag, port, remark, enable, up, down, total, settings, stream_settings FROM inbounds ORDER BY id"
     )
     .fetch_all(pool)
     .await
-    .unwrap_or_default();
-    Json(rows)
+    {
+        Ok(rows) => Json(serde_json::json!(rows)),
+        Err(e) => Json(serde_json::json!({"error": e.to_string()})),
+    }
 }
 
 async fn get_inbound(Path(id): Path<i64>) -> Json<Option<InboundResponse>> {
