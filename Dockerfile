@@ -25,7 +25,7 @@ RUN ARCH="${TARGETARCH:-$(uname -m)}" && \
 # =============================================================================
 # Stage 2: Runtime image
 # =============================================================================
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     ca-certificates tzdata libcap2-bin wget && \
@@ -37,7 +37,7 @@ COPY target/release/3x-rust /usr/local/bin/3x-rust
 RUN mkdir -p /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
     useradd -m -d /var/lib/3x-rust xui && \
     chown -R xui:xui /var/lib/3x-rust /var/lib/sing-box /etc/sing-box && \
-    setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw+eip' /usr/local/bin/sing-box
+    setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw+eip' /usr/local/bin/sing-box 2>/dev/null; true
 
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

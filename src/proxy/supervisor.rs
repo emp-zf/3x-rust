@@ -43,30 +43,22 @@ impl SingBoxSupervisor {
         let config_file = self.config_path.join("config.json");
         if !config_file.exists() {
             warn!("sing-box config not found at {:?}, creating default", config_file);
-            // Create directory if needed
             tokio::fs::create_dir_all(&self.config_path).await?;
-            // Write minimal config
             let default_config = serde_json::json!({
-                "log": {
-                    "level": "info",
-                    "output": self.config_path.join("sing-box.log")
-                },
+                "log": { "level": "info" },
                 "inbounds": [],
                 "outbounds": [
                     {"type": "direct", "tag": "direct"},
                     {"type": "block", "tag": "block"}
                 ],
-                "route": {
-                    "rules": [],
-                    "final": "direct"
-                }
+                "route": { "rules": [], "final": "direct" }
             });
             let config_str = serde_json::to_string_pretty(&default_config)?;
             tokio::fs::write(&config_file, config_str).await?;
             info!("Created default sing-box config at {:?}", config_file);
         }
 
-        let mut child = Command::new(&self.bin_path)
+        match Command::new(&self.bin_path)
             .arg("run")
             .arg("-c")
             .arg(&config_file)
@@ -74,12 +66,16 @@ impl SingBoxSupervisor {
             .arg(&self.config_path)
             .kill_on_drop(true)
             .spawn()
-            .context("Failed to start sing-box")?;
-
-        info!("sing-box started (PID: {})", child.id().unwrap_or(0));
-
-        let mut child_handle = self.child.lock().await;
-        *child_handle = Some(child);
+        {
+            Ok(child) => {
+                info!("sing-box started (PID: {})", child.id().unwrap_or(0));
+                let mut child_handle = self.child.lock().await;
+                *child_handle = Some(child);
+            }
+            Err(e) => {
+                warn!("sing-box failed to start (panel will still work): {e}");
+            }
+        }
 
         Ok(())
     }
