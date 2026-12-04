@@ -37,7 +37,7 @@ struct Args {
     config: String,
     #[arg(short, long)]
     database_url: Option<String>,
-    #[arg(short, long, default_value = "127.0.0.1:2053")]
+    #[arg(short, long, default_value = "0.0.0.0:2053")]
     bind: SocketAddr,
     #[arg(long)]
     singbox_bin: Option<String>,

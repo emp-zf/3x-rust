@@ -44,7 +44,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             database_url: "sqlite://data/xui.db".into(),
-            bind_addr: "127.0.0.1:2053".parse().unwrap(),
+            bind_addr: "0.0.0.0:2053".parse().unwrap(),
             base_path: "/".into(),
             session_secret: String::new(),
             singbox_bin: "sing-box".into(),
