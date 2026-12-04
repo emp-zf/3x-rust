@@ -5,13 +5,23 @@ pub mod ws;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
-use axum::Router;
+use axum::{
+    response::{Html, IntoResponse},
+    routing::get,
+    Router,
+};
+use rust_embed::Embed;
 
 use crate::config::Settings;
 use crate::db::Pool;
 use crate::proxy::SingBoxSupervisor;
 
-/// Shared application state accessible from all route handlers.
+/// Embedded web UI assets.
+#[derive(Embed)]
+#[folder = "web/"]
+struct Assets;
+
+/// Shared application state.
 #[derive(Clone)]
 pub struct AppState {
     pub db: Pool,
@@ -21,23 +31,23 @@ pub struct AppState {
 
 static GLOBAL_STATE: OnceLock<AppState> = OnceLock::new();
 
-/// Initialize the global state (called once at startup).
 pub fn init_state(state: AppState) {
     GLOBAL_STATE.set(state).ok();
 }
 
-/// Get a reference to the global state from any handler.
 pub fn state() -> &'static AppState {
     GLOBAL_STATE.get().expect("AppState not initialized")
 }
 
-/// Build the Axum router with all routes, middleware, and state.
+async fn serve_spa() -> impl IntoResponse {
+    let asset = Assets::get("index.html").expect("index.html not embedded");
+    Html(asset.data.to_vec())
+}
+
 pub fn build_router(state: AppState) -> Router {
     init_state(state);
     Router::new()
-        .route("/", axum::routing::get(|| async { 
-            "3x-rust panel. See /health or /api/server/status"
-        }))
-        .route("/health", axum::routing::get(|| async { "OK" }))
+        .route("/", get(serve_spa))
+        .route("/health", get(|| async { "OK" }))
         .nest("/api", routes::api::router())
 }
