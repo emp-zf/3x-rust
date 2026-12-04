@@ -112,7 +112,7 @@ async fn main() -> anyhow::Result<()> {
     info!("Panel listening on http://{bind_addr}");
     eprintln!("[3x-rust] Ready on http://{bind_addr}");
 
-    axum::serve(listener, app)
+    axum::serve(listener, app.into_make_service())
         .with_graceful_shutdown(shutdown_signal())
         .await
         .context("HTTP server error")?;
