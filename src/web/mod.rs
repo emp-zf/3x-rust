@@ -35,9 +35,6 @@ pub fn state() -> &'static AppState {
 pub fn build_router(state: AppState) -> Router {
     init_state(state);
     Router::new()
-        .route("/health", axum::routing::get(|| async { 
-            eprintln!("[3x-rust] Health check called");
-            "OK" 
-        }))
+        .route("/health", axum::routing::get(|| async { "OK" }))
         .nest("/api", routes::api::router())
 }
