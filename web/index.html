@@ -174,13 +174,13 @@ async function loadDashboard() {
 
 async function loadInbounds() {
   const list = document.getElementById('inbound-list');
-  const inbounds = await api('GET', '/api/inbound/');
+  const inbounds = await api('GET', '/api/inbound');
   if (!inbounds) { list.innerHTML = '<p class="empty">Failed to load inbounds</p>'; return; }
   document.getElementById('inbound-count').textContent = inbounds.length;
   if (inbounds.length === 0) { list.innerHTML = '<p class="empty">No inbounds configured. Click "+ Add Inbound" to start.</p>'; return; }
   let html = '<table><tr><th>Port</th><th>Protocol</th><th>Remark</th><th>Clients</th><th>Traffic</th><th>Status</th><th>Actions</th></tr>';
   for (const ib of inbounds) {
-    const clients = await api('GET', '/api/client/?inbound_id=' + ib.id).catch(() => []);
+    const clients = await api('GET', '/api/client?inbound_id=' + ib.id).catch(() => []);
     html += `<tr>
       <td>${ib.port}</td>
       <td><span class="badge badge-green">${ib.protocol}</span></td>
@@ -237,7 +237,7 @@ async function doAddInbound(e) {
 
 async function loadClientSelect() {
   const sel = document.getElementById('client-inbound-select');
-  const inbounds = await api('GET', '/api/inbound/');
+  const inbounds = await api('GET', '/api/inbound');
   if (!inbounds) return;
   sel.innerHTML = inbounds.map(ib => `<option value="${ib.id}">${ib.remark||ib.tag||'Port '+ib.port} (${ib.protocol})</option>`).join('');
   loadClients();
@@ -247,7 +247,7 @@ async function loadClients() {
   const inboundId = document.getElementById('client-inbound-select').value;
   if (!inboundId) return;
   const list = document.getElementById('client-list');
-  const clients = await api('GET', '/api/client/?inbound_id=' + inboundId);
+  const clients = await api('GET', '/api/client?inbound_id=' + inboundId);
   if (!clients || clients.length === 0) { list.innerHTML = '<p class="empty">No clients for this inbound.</p>'; return; }
   let html = '<table><tr><th>Email</th><th>UUID</th><th>Up/Down</th><th>Expiry</th><th>Status</th><th>Actions</th></tr>';
   for (const c of clients) {
